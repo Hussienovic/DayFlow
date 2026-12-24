@@ -7,15 +7,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,14 +26,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import java.time.LocalDate
+import java.time.YearMonth
 
-private val Ink = Color(0xFF20232A)
-private val Muted = Color(0xFF858A96)
-private val Blue = Color(0xFF3978F6)
-private val Canvas = Color(0xFFF4F5F8)
+private val Background = Color(0xFF090A0C)
+private val SurfaceDark = Color(0xFF191A1E)
+private val SurfaceRaised = Color(0xFF222329)
+private val PrimaryText = Color(0xFFF5F5F7)
+private val SecondaryText = Color(0xFF92949D)
+private val Accent = Color(0xFFB5C7FF)
 
 class MainActivity : ComponentActivity() {
     private val requestPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -57,113 +65,177 @@ class MainActivity : ComponentActivity() {
 fun DayflowApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
-    val index = remember(refresh) { TaskData.currentIndex(context) }
-    val done = remember(refresh) { TaskData.completedCount(context) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val today = TaskData.logicalDate()
+    val currentIndex = remember(refresh) { TaskData.currentIndex(context) }
+    val completed = remember(refresh) { TaskData.completedCount(context) }
     val skipped = remember(refresh) { TaskData.skippedCount(context) }
 
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Blue, background = Canvas, surface = Color.White,
-            onBackground = Ink, onSurface = Ink
+        colorScheme = darkColorScheme(
+            primary = Accent, onPrimary = Color(0xFF11141C),
+            background = Background, surface = SurfaceDark,
+            onBackground = PrimaryText, onSurface = PrimaryText
         )
     ) {
-        Surface(Modifier.fillMaxSize(), color = Canvas) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                item {
+        Scaffold(
+            containerColor = Background,
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF111216), contentColor = PrimaryText) {
+                    NavigationBarItem(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        icon = { Icon(Icons.Rounded.Home, contentDescription = "Today") },
+                        label = { Text("Today") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Accent, selectedTextColor = Accent,
+                            indicatorColor = Color(0xFF303544), unselectedIconColor = SecondaryText,
+                            unselectedTextColor = SecondaryText
+                        )
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Rounded.GridView, contentDescription = "Tracker") },
+                        label = { Text("Tracker") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Accent, selectedTextColor = Accent,
+                            indicatorColor = Color(0xFF303544), unselectedIconColor = SecondaryText,
+                            unselectedTextColor = SecondaryText
+                        )
+                    )
+                }
+            }
+        ) { padding ->
+            if (selectedTab == 0) {
+                TodayScreen(
+                    modifier = Modifier.padding(padding),
+                    refresh = refresh,
+                    currentIndex = currentIndex,
+                    completed = completed,
+                    skipped = skipped,
+                    onAction = { index, status ->
+                        TaskData.setStatus(context, index, status)
+                        DayflowNotifications.refresh(context)
+                        refresh++
+                    }
+                )
+            } else {
+                TrackerScreen(
+                    modifier = Modifier.padding(padding),
+                    refresh = refresh
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayScreen(
+    modifier: Modifier,
+    refresh: Int,
+    currentIndex: Int,
+    completed: Int,
+    skipped: Int,
+    onAction: (Int, TaskStatus) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val date = TaskData.logicalDate()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 25.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
+    ) {
+        item {
+            Text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM")).uppercase(),
+                color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(9.dp))
+            Text("Your day,\nin flow.", color = PrimaryText, fontSize = 35.sp, lineHeight = 39.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = (-1.1).sp)
+            Spacer(Modifier.height(6.dp))
+            Text("One thing at a time.", color = SecondaryText, fontSize = 15.sp)
+        }
+        item {
+            Surface(color = SurfaceDark, shape = RoundedCornerShape(25.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(19.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("DAYFLOW", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Text("Your day, in flow.", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        }
-                        Surface(shape = RoundedCornerShape(50), color = Color.White) {
-                            Text("  6:00 AM reset  ", Modifier.padding(vertical = 10.dp), color = Muted, fontSize = 11.sp)
-                        }
+                        Text("DAILY PROGRESS", color = SecondaryText, fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
+                        Text("$completed / ${TaskData.tasks.size}", color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                    LinearProgressIndicator(
+                        progress = { completed.toFloat() / TaskData.tasks.size },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = Accent, trackColor = Color(0xFF353740)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
+                        Text("$completed done", color = Color(0xFF8FD2B1), fontSize = 11.sp)
+                        Text("$skipped skipped", color = SecondaryText, fontSize = 11.sp)
+                        Text("${TaskData.tasks.size - completed - skipped} left", color = SecondaryText, fontSize = 11.sp)
                     }
                 }
-                item {
-                    Surface(shape = RoundedCornerShape(28.dp), color = Color.White, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("TODAY'S PROGRESS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
-                                Text("$done / ${TaskData.tasks.size} completed", color = Blue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            LinearProgressIndicator(
-                                progress = { done.toFloat() / TaskData.tasks.size },
-                                modifier = Modifier.fillMaxWidth().height(7.dp),
-                                color = Blue, trackColor = Color(0xFFE9ECF2)
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                Text("✓ $done completed", color = Color(0xFF31856A), fontSize = 12.sp)
-                                Text("↗ $skipped skipped", color = Muted, fontSize = 12.sp)
-                                Text("${TaskData.tasks.size - done - skipped} pending", color = Muted, fontSize = 12.sp)
-                            }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("YOUR ROUTINE", color = SecondaryText, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+                Text("Resets at 6:00 AM", color = SecondaryText, fontSize = 10.sp)
+            }
+        }
+        items(TaskData.tasks.size) { i ->
+            val task = TaskData.tasks[i]
+            val status = remember(refresh, i) { TaskData.status(context, i) }
+            val isCurrent = i == currentIndex
+            Surface(
+                color = if (isCurrent) Color(0xFF242A38) else SurfaceDark,
+                shape = RoundedCornerShape(22.dp),
+                border = if (isCurrent) BorderStroke(1.dp, Color(0xFF53658F)) else null,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).background(Color(task.color).copy(alpha = 0.17f), CircleShape),
+                            contentAlignment = Alignment.Center) {
+                            Text(task.title.take(1), color = Color(task.color), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         }
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(task.title, color = PrimaryText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(task.duration, color = SecondaryText, fontSize = 12.sp)
+                        }
+                        TaskStatusLabel(status, isCurrent)
                     }
-                }
-                item {
-                    Text("YOUR ROUTINE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                }
-                items(count = TaskData.tasks.size) { i ->
-                    val task = TaskData.tasks[i]
-                    val status = remember(refresh, i) { TaskData.status(context, i) }
-                    val isCurrent = i == index
-                    Surface(
-                        shape = RoundedCornerShape(23.dp),
-                        color = if (isCurrent) Color(0xFFEAF0FF) else Color.White,
-                        border = if (isCurrent) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD5E1FF)) else null,
-                        modifier = Modifier.fillMaxWidth().animateContentSize()
-                    ) {
-                        Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(task.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${task.duration}  ·  ${task.detail}", fontSize = 12.sp, color = Muted)
-                                }
-                                StatusPill(status, isCurrent)
+                    Text(task.detail, color = SecondaryText, fontSize = 12.sp, lineHeight = 17.sp)
+                    if (isCurrent) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Button(
+                                onClick = { onAction(i, TaskStatus.COMPLETED) },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF171A22))
+                            ) {
+                                Icon(Icons.Rounded.Check, null, Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp)); Text("Complete", fontWeight = FontWeight.SemiBold)
                             }
-                            if (status == TaskStatus.PENDING && i == index) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Button(
-                                        onClick = {
-                                            TaskData.setStatus(context, i, TaskStatus.COMPLETED)
-                                            DayflowNotifications.refresh(context); refresh++
-                                        },
-                                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.CheckCircle, null, Modifier.size(17.dp))
-                                        Spacer(Modifier.width(6.dp)); Text("Complete")
-                                    }
-                                    OutlinedButton(
-                                        onClick = {
-                                            TaskData.setStatus(context, i, TaskStatus.SKIPPED)
-                                            DayflowNotifications.refresh(context); refresh++
-                                        },
-                                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.SkipNext, null, Modifier.size(17.dp))
-                                        Spacer(Modifier.width(6.dp)); Text("Skip")
-                                    }
-                                }
-                            } else if (isCurrent) {
-                                Text("This is your current task", color = Blue, fontSize = 12.sp)
+                            OutlinedButton(
+                                onClick = { onAction(i, TaskStatus.SKIPPED) },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp),
+                                border = BorderStroke(1.dp, Color(0xFF4A4C55))
+                            ) {
+                                Icon(Icons.Rounded.SkipNext, null, Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp)); Text("Skip", color = PrimaryText)
                             }
                         }
                     }
                 }
-                item {
-                    Surface(shape = RoundedCornerShape(22.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("A gentle reminder", fontWeight = FontWeight.SemiBold)
-                            Text("You don't need to follow a clock. Just move to the next task when you're ready.", color = Muted, fontSize = 13.sp)
-                        }
-                    }
-                }
-                item {
-                    Text("Your progress is stored on this device.", color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        item {
+            Surface(color = SurfaceDark, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Keep your own pace.", color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                    Text("No fixed timetable. Finish a task, then move on when you're ready. Your progress stays on this device.",
+                        color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         }
@@ -171,13 +243,152 @@ fun DayflowApp() {
 }
 
 @Composable
-private fun StatusPill(status: TaskStatus, current: Boolean) {
-    val (label, color, bg) = when (status) {
-        TaskStatus.COMPLETED -> Triple("Completed", Color(0xFF278567), Color(0xFFE6F5EF))
-        TaskStatus.SKIPPED -> Triple("Skipped", Muted, Color(0xFFF0F1F4))
-        TaskStatus.PENDING -> if (current) Triple("Now", Blue, Color(0xFFDCE7FF)) else Triple("Upcoming", Muted, Color(0xFFF1F2F5))
+private fun TaskStatusLabel(status: TaskStatus, current: Boolean) {
+    val label = when (status) {
+        TaskStatus.COMPLETED -> "Done"
+        TaskStatus.SKIPPED -> "Skipped"
+        TaskStatus.PENDING -> if (current) "Now" else "Next"
     }
-    Surface(color = bg, shape = RoundedCornerShape(30.dp)) {
-        Text(label, Modifier.padding(horizontal = 11.dp, vertical = 6.dp), color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    val tint = when (status) {
+        TaskStatus.COMPLETED -> Color(0xFF8FD2B1)
+        TaskStatus.SKIPPED -> SecondaryText
+        TaskStatus.PENDING -> if (current) Accent else SecondaryText
+    }
+    Surface(color = tint.copy(alpha = 0.12f), shape = RoundedCornerShape(30.dp)) {
+        Text(label, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = tint,
+            fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun TrackerScreen(modifier: Modifier, refresh: Int) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var month by remember { mutableStateOf(YearMonth.from(TaskData.logicalDate())) }
+    val days = month.lengthOfMonth()
+    val today = TaskData.logicalDate()
+    val monthCompleted = (1..days).sumOf { day ->
+        val date = month.atDay(day)
+        TaskData.completedCount(context, date)
+    }
+    val possible = days * TaskData.tasks.size
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
+    ) {
+        item {
+            Text("YOUR HISTORY", color = SecondaryText, fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Monthly tracker", color = PrimaryText, fontSize = 30.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+            Text("Small steps add up.", color = SecondaryText, fontSize = 14.sp)
+        }
+        item {
+            Surface(color = SurfaceDark, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " ${month.year}",
+                            color = PrimaryText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { month = month.minusMonths(1) }) { Text("‹", color = Accent, fontSize = 22.sp) }
+                        TextButton(onClick = { month = month.plusMonths(1) }) { Text("›", color = Accent, fontSize = 22.sp) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MonthStat("Completed", monthCompleted.toString(), Color(0xFF8FD2B1), Modifier.weight(1f))
+                        MonthStat("Daily average", String.format("%.1f", monthCompleted.toFloat() / days), Accent, Modifier.weight(1f))
+                        MonthStat("Possible", possible.toString(), SecondaryText, Modifier.weight(1f))
+                    }
+                    Text("DAILY COMPLETIONS", color = SecondaryText, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("M","T","W","T","F","S","S").forEach {
+                            Text(it, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                                color = SecondaryText, fontSize = 10.sp)
+                        }
+                    }
+                    val offset = month.atDay(1).dayOfWeek.value - 1
+                    val cellCount = ((offset + days + 6) / 7) * 7
+                    for (weekStart in 0 until cellCount step 7) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (cell in weekStart until weekStart + 7) {
+                                val day = cell - offset + 1
+                                if (day in 1..days) {
+                                    val date = month.atDay(day)
+                                    val count = TaskData.completedCount(context, date)
+                                    val intensity = count.toFloat() / TaskData.tasks.size
+                                    val bg = when {
+                                        count == 0 -> Color(0xFF303139)
+                                        intensity < 0.35f -> Color(0xFF46516D)
+                                        intensity < 0.7f -> Color(0xFF687FAF)
+                                        else -> Color(0xFFB5C7FF)
+                                    }
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Box(Modifier.fillMaxWidth().aspectRatio(1f)
+                                            .background(bg, RoundedCornerShape(7.dp)),
+                                            contentAlignment = Alignment.Center) {
+                                            Text(day.toString(), color = if (intensity >= 0.7f) Color(0xFF151923) else PrimaryText,
+                                                fontSize = 10.sp, fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal)
+                                        }
+                                    }
+                                } else {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Less", color = SecondaryText, fontSize = 10.sp)
+                        listOf(Color(0xFF303139), Color(0xFF46516D), Color(0xFF687FAF), Color(0xFFB5C7FF)).forEach {
+                            Box(Modifier.size(12.dp).background(it, RoundedCornerShape(3.dp)))
+                        }
+                        Text("More", color = SecondaryText, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Text("HABIT HISTORY", color = SecondaryText, fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
+        items(TaskData.tasks.size) { i ->
+            val task = TaskData.tasks[i]
+            val count = (1..days).count { day ->
+                TaskData.status(context, i, month.atDay(day)) == TaskStatus.COMPLETED
+            }
+            Surface(color = SurfaceDark, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(task.title, color = PrimaryText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f))
+                        Text("$count / $days days", color = Accent, fontSize = 11.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (day in 1..days) {
+                            val status = TaskData.status(context, i, month.atDay(day))
+                            val color = when (status) {
+                                TaskStatus.COMPLETED -> Color(task.color)
+                                TaskStatus.SKIPPED -> Color(0xFF55565E)
+                                TaskStatus.PENDING -> Color(0xFF303139)
+                            }
+                            Box(Modifier.weight(1f).height(13.dp).background(color, RoundedCornerShape(3.dp)))
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Text("History is saved locally and remains available when a new day begins.",
+                color = SecondaryText, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun MonthStat(label: String, value: String, tint: Color, modifier: Modifier) {
+    Column(modifier.background(SurfaceRaised, RoundedCornerShape(14.dp)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(value, color = tint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = SecondaryText, fontSize = 9.sp, maxLines = 1)
     }
 }
