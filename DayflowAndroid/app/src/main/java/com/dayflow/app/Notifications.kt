@@ -10,7 +10,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 
 object DayflowNotifications {
@@ -20,8 +19,8 @@ object DayflowNotifications {
     fun refresh(context: Context) {
         TaskData.ensureFreshDay(context)
         createChannel(context)
-        val index = TaskData.currentIndex(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val index = TaskData.currentIndex(context)
         if (index >= TaskData.tasks.size) {
             manager.cancel(NOTIFICATION_ID)
             return
@@ -60,7 +59,7 @@ object DayflowNotifications {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(CHANNEL_ID, "Current task", NotificationManager.IMPORTANCE_LOW)
-            channel.description = "Keeps your current task visible so you don't forget it."
+            channel.description = "Your current Dayflow task and quick actions."
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .createNotificationChannel(channel)
         }
@@ -71,21 +70,22 @@ object ResetScheduler {
     fun schedule(context: Context) {
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = LocalDateTime.now()
-        val todayAtSix = now.toLocalDate().atTime(6, 0)
-        val nextReset = if (now.isBefore(todayAtSix)) todayAtSix else todayAtSix.plusDays(1)
-        val next = nextReset.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val nextSix = now.toLocalDate().atTime(6, 0).let {
+            if (now.isBefore(it)) it else it.plusDays(1)
+        }
+        val triggerAt = nextSix.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val intent = PendingIntent.getBroadcast(
             context, 6107, Intent(context, ResetReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {
             if (Build.VERSION.SDK_INT >= 31 && !alarm.canScheduleExactAlarms()) {
-                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, intent)
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
             } else {
-                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, intent)
+                alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
             }
         } catch (_: SecurityException) {
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, intent)
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
         }
     }
 }
@@ -94,7 +94,7 @@ class TaskActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val index = intent.getIntExtra("task_index", -1)
         val action = intent.getStringExtra("task_action")
-        if (index in TaskData.tasks.indices && index == TaskData.currentIndex(context)) {
+        if (index == TaskData.currentIndex(context)) {
             val status = if (action == "SKIP") TaskStatus.SKIPPED else TaskStatus.COMPLETED
             TaskData.setStatus(context, index, status)
         }
