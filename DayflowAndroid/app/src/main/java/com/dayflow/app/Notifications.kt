@@ -20,12 +20,13 @@ object DayflowNotifications {
         TaskData.ensureFreshDay(context)
         createChannel(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val tasks = TaskData.activeTasks(context)
         val index = TaskData.currentIndex(context)
-        if (index >= TaskData.tasks.size) {
+        if (index >= tasks.size) {
             manager.cancel(NOTIFICATION_ID)
             return
         }
-        val task = TaskData.tasks[index]
+        val task = tasks[index]
         val openIntent = PendingIntent.getActivity(
             context, 1, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -34,7 +35,7 @@ object DayflowNotifications {
         val skip = action(context, index, "SKIP", 3)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("Up next · ${index + 1}/${TaskData.tasks.size}")
+            .setContentTitle("Up next · ${index + 1}/${tasks.size}")
             .setContentText(task.title + " — " + task.duration)
             .setStyle(NotificationCompat.BigTextStyle().bigText("${task.title}\n${task.detail}\n${task.duration}"))
             .setContentIntent(openIntent)
