@@ -184,14 +184,14 @@ private fun TodayScreen(
                         Text("$completed / ${TaskData.activeTasks(context).size}", color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                     LinearProgressIndicator(
-                        progress = { completed.toFloat() / TaskData.tasks.size },
+                        progress = { if (TaskData.activeTasks(context).isEmpty()) 0f else completed.toFloat() / TaskData.activeTasks(context).size },
                         modifier = Modifier.fillMaxWidth().height(6.dp),
                         color = Accent, trackColor = Color(0xFF353740)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                         Text("$completed done", color = Color(0xFF8FD2B1), fontSize = 11.sp)
                         Text("$skipped skipped", color = SecondaryText, fontSize = 11.sp)
-                        Text("${TaskData.tasks.size - completed - skipped} left", color = SecondaryText, fontSize = 11.sp)
+                        Text("${(TaskData.activeTasks(context).size - completed - skipped).coerceAtLeast(0)} left", color = SecondaryText, fontSize = 11.sp)
                     }
                 }
             }
@@ -382,7 +382,7 @@ private fun TrackerScreen(modifier: Modifier, refresh: Int) {
         val date = month.atDay(day)
         TaskData.completedCount(context, date)
     }
-    val possible = days * TaskData.tasks.size
+    val possible = days * TaskData.activeTasks(context).size
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
@@ -427,7 +427,7 @@ private fun TrackerScreen(modifier: Modifier, refresh: Int) {
                                 if (day in 1..days) {
                                     val date = month.atDay(day)
                                     val count = TaskData.completedCount(context, date)
-                                    val intensity = count.toFloat() / TaskData.tasks.size
+                                    val intensity = if (TaskData.activeTasks(context).isEmpty()) 0f else count.toFloat() / TaskData.activeTasks(context).size
                                     val bg = when {
                                         count == 0 -> Color(0xFF303139)
                                         intensity < 0.35f -> Color(0xFF46516D)
