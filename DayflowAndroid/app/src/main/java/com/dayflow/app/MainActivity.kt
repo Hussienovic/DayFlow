@@ -478,7 +478,7 @@ private fun TrackerScreen(modifier: Modifier, refresh: Int) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         for (day in 1..days) {
-                            val status = TaskData.status(context, i, month.atDay(day))
+                            val status = TaskData.status(context, task.id, month.atDay(day))
                             val color = when (status) {
                                 TaskStatus.COMPLETED -> Color(task.color)
                                 TaskStatus.SKIPPED -> Color(0xFF55565E)
