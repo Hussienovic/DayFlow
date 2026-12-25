@@ -20,6 +20,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -104,6 +108,17 @@ fun DayflowApp() {
                             unselectedTextColor = SecondaryText
                         )
                     )
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(Icons.Rounded.Tune, contentDescription = "My tasks") },
+                        label = { Text("My tasks") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Accent, selectedTextColor = Accent,
+                            indicatorColor = Color(0xFF303544), unselectedIconColor = SecondaryText,
+                            unselectedTextColor = SecondaryText
+                        )
+                    )
                 }
             }
         ) { padding ->
@@ -120,10 +135,15 @@ fun DayflowApp() {
                         refresh++
                     }
                 )
-            } else {
+            } else if (selectedTab == 1) {
                 TrackerScreen(
                     modifier = Modifier.padding(padding),
                     refresh = refresh
+                )
+            } else {
+                CustomizeScreen(
+                    modifier = Modifier.padding(padding),
+                    onChanged = { refresh++; DayflowNotifications.refresh(context) }
                 )
             }
         }
@@ -161,7 +181,7 @@ private fun TodayScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("DAILY PROGRESS", color = SecondaryText, fontSize = 10.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
-                        Text("$completed / ${TaskData.tasks.size}", color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("$completed / ${TaskData.activeTasks(context).size}", color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                     LinearProgressIndicator(
                         progress = { completed.toFloat() / TaskData.tasks.size },
@@ -183,8 +203,8 @@ private fun TodayScreen(
                 Text("Resets at 6:00 AM", color = SecondaryText, fontSize = 10.sp)
             }
         }
-        items(TaskData.tasks.size) { i ->
-            val task = TaskData.tasks[i]
+        items(TaskData.activeTasks(context).size) { i ->
+            val task = TaskData.activeTasks(context)[i]
             val status = remember(refresh, i) { TaskData.status(context, i) }
             val isCurrent = i == currentIndex
             Surface(
@@ -240,6 +260,98 @@ private fun TodayScreen(
             }
         }
     }
+}
+
+
+@Composable
+private fun CustomizeScreen(modifier: Modifier, onChanged: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<DayTask?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    val tasks = remember(refresh) { TaskData.tasks(context) }
+    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("MAKE IT YOURS", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Your tasks", color = PrimaryText, fontSize = 31.sp, fontWeight = FontWeight.Bold)
+            Text("Only track what matters to you.", color = SecondaryText, fontSize = 14.sp)
+        }
+        item {
+            Button(onClick = { editing = null; showEditor = true }, modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Create a task")
+            }
+        }
+        items(tasks, key = { it.id }) { task ->
+            Surface(color = SurfaceDark, shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).background(Color(task.color).copy(alpha = .18f), CircleShape), contentAlignment = Alignment.Center) {
+                        Text(task.title.take(1).uppercase(), color = Color(task.color), fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(task.title, color = PrimaryText, fontWeight = FontWeight.SemiBold)
+                        Text(task.duration, color = SecondaryText, fontSize = 11.sp)
+                        if (!task.enabled) Text("Hidden from daily routine", color = SecondaryText, fontSize = 10.sp)
+                    }
+                    Switch(checked = task.enabled, onCheckedChange = {
+                        TaskData.updateTask(context, task.copy(enabled = it)); refresh++; onChanged()
+                    })
+                    IconButton(onClick = { editing = task; showEditor = true }) {
+                        Icon(Icons.Rounded.Edit, "Edit task", tint = Accent)
+                    }
+                    IconButton(onClick = { TaskData.deleteTask(context, task.id); refresh++; onChanged() }) {
+                        Icon(Icons.Rounded.Delete, "Delete task", tint = Color(0xFFE58D9B))
+                    }
+                }
+            }
+        }
+        item {
+            Text("Changes are saved on this device. Disabling a task hides it from your daily routine without deleting its past history.",
+                color = SecondaryText, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+    if (showEditor) {
+        TaskEditorDialog(
+            initial = editing,
+            onDismiss = { showEditor = false },
+            onSave = { title, detail, duration ->
+                if (editing == null) TaskData.addTask(context, title, detail, duration, 0xFF9B85E8)
+                else TaskData.updateTask(context, editing!!.copy(title = title, detail = detail, duration = duration))
+                showEditor = false; refresh++; onChanged()
+            }
+        )
+    }
+}
+
+@Composable
+private fun TaskEditorDialog(
+    initial: DayTask?,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit
+) {
+    var title by remember(initial) { mutableStateOf(initial?.title ?: "") }
+    var detail by remember(initial) { mutableStateOf(initial?.detail ?: "") }
+    var duration by remember(initial) { mutableStateOf(initial?.duration ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "Create task" else "Edit task") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Task name") }, singleLine = true)
+                OutlinedTextField(value = detail, onValueChange = { detail = it }, label = { Text("Description") }, minLines = 2)
+                OutlinedTextField(value = duration, onValueChange = { duration = it }, label = { Text("Duration") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim(), detail.trim(), duration.trim()) },
+                enabled = title.isNotBlank()) { Text("Save", color = Accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable
@@ -351,8 +463,8 @@ private fun TrackerScreen(modifier: Modifier, refresh: Int) {
             Text("HABIT HISTORY", color = SecondaryText, fontSize = 10.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
-        items(TaskData.tasks.size) { i ->
-            val task = TaskData.tasks[i]
+        items(TaskData.activeTasks(context).size) { i ->
+            val task = TaskData.activeTasks(context)[i]
             val count = (1..days).count { day ->
                 TaskData.status(context, i, month.atDay(day)) == TaskStatus.COMPLETED
             }
