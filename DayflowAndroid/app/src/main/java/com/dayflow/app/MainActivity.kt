@@ -206,7 +206,7 @@ private fun TodayScreen(
         }
         items(TaskData.activeTasks(context).size) { i ->
             val task = TaskData.activeTasks(context)[i]
-            val status = remember(refresh, i) { TaskData.status(context, i) }
+            val status = remember(refresh, i) { TaskData.status(context, task.id) }
             val isCurrent = i == currentIndex
             Surface(
                 color = if (isCurrent) Color(0xFF242A38) else SurfaceDark,
@@ -467,7 +467,7 @@ private fun TrackerScreen(modifier: Modifier, refresh: Int) {
         items(TaskData.activeTasks(context).size) { i ->
             val task = TaskData.activeTasks(context)[i]
             val count = (1..days).count { day ->
-                TaskData.status(context, i, month.atDay(day)) == TaskStatus.COMPLETED
+                TaskData.status(context, task.id, month.atDay(day)) == TaskStatus.COMPLETED
             }
             Surface(color = SurfaceDark, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
