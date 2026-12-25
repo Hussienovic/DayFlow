@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,8 +39,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 private val Background = Color(0xFF090A0C)
-private val SurfaceDark = Color(0xFF191A1E)
-private val SurfaceRaised = Color(0xFF222329)
+private val SurfaceDark = Color(0xCC211B38)
+private val SurfaceRaised = Color(0xCC30264C)
 private val PrimaryText = Color(0xFFF5F5F7)
 private val SecondaryText = Color(0xFF92949D)
 private val Accent = Color(0xFFB5C7FF)
@@ -162,7 +163,7 @@ private fun TodayScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val date = TaskData.logicalDate()
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF100C20), Color(0xFF17112B), Color(0xFF090A0C)))),
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 25.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
@@ -270,7 +271,7 @@ private fun CustomizeScreen(modifier: Modifier, onChanged: () -> Unit) {
     var editing by remember { mutableStateOf<DayTask?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     val tasks = remember(refresh) { TaskData.tasks(context) }
-    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
+    LazyColumn(modifier = modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF100C20), Color(0xFF17112B), Color(0xFF090A0C)))), contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Text("MAKE IT YOURS", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -384,7 +385,7 @@ private fun TrackerScreen(modifier: Modifier, refresh: Int) {
     }
     val possible = days * TaskData.activeTasks(context).size
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF100C20), Color(0xFF17112B), Color(0xFF090A0C)))),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
